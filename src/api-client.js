@@ -1,4 +1,4 @@
-class Icv3Client {
+class ApiClient {
     constructor({ config, logger }) {
         this.config = config;
         this.logger = logger;
@@ -17,7 +17,7 @@ class Icv3Client {
         const timer = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
-            const response = await fetch(`${this.config.icv3.baseUrl}${path}`, {
+            const response = await fetch(`${this.config.api.baseUrl}${path}`, {
                 ...options,
                 headers: {
                     ...this.headers(),
@@ -28,13 +28,13 @@ class Icv3Client {
 
             if (!response.ok) {
                 const text = await response.text();
-                throw new Error(`ICv3 ${response.status}: ${text}`);
+                throw new Error(`API ${response.status}: ${text}`);
             }
 
             return await response.json();
         } catch (error) {
             if (error?.name === "AbortError") {
-                const timeoutError = new Error(`ICv3 request aborted after ${timeoutMs} ms for ${path}`);
+                const timeoutError = new Error(`API request aborted after ${timeoutMs} ms for ${path}`);
                 timeoutError.name = "AbortError";
                 throw timeoutError;
             }
@@ -45,12 +45,12 @@ class Icv3Client {
     }
 
     async fetchFullSnapshot() {
-        return this.fetchJson(this.config.icv3.snapshotFullPath, { method: "GET" }, this.config.icv3.snapshotTimeoutMs);
+        return this.fetchJson(this.config.api.snapshotFullPath, { method: "GET" }, this.config.api.snapshotTimeoutMs);
     }
 
     async uploadEvents(events) {
         return this.fetchJson(
-            this.config.icv3.eventsBatchPath,
+            this.config.api.eventsBatchPath,
             {
                 method: "POST",
                 body: JSON.stringify({
@@ -70,9 +70,9 @@ class Icv3Client {
                     })),
                 }),
             },
-            this.config.icv3.eventUploadTimeoutMs,
+            this.config.api.eventUploadTimeoutMs,
         );
     }
 }
 
-module.exports = { Icv3Client };
+module.exports = { ApiClient };

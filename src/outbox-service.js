@@ -1,7 +1,7 @@
 class OutboxService {
-    constructor({ db, icv3Client, logger }) {
+    constructor({ db, apiClient, logger }) {
         this.db = db;
-        this.icv3Client = icv3Client;
+        this.apiClient = apiClient;
         this.logger = logger;
         this.running = false;
     }
@@ -12,7 +12,7 @@ class OutboxService {
         try {
             const events = this.db.listPendingEvents(100);
             if (events.length === 0) return;
-            const result = await this.icv3Client.uploadEvents(events);
+            const result = await this.apiClient.uploadEvents(events);
             const acceptedIds = Array.isArray(result.acceptedEventIds) && result.acceptedEventIds.length > 0 ? result.acceptedEventIds : events.map((event) => event.event_id);
             this.db.markEventsUploaded(acceptedIds);
             this.logger.info("Uploaded access events", { count: acceptedIds.length });

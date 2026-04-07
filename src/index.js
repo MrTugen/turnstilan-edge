@@ -3,7 +3,7 @@ const { createLogger } = require("./logger");
 const { EdgeDb } = require("./db");
 const { DecisionEngine } = require("./decision-engine");
 const { DeviceRegistry } = require("./device-registry");
-const { Icv3Client } = require("./icv3-client");
+const { ApiClient } = require("./api-client");
 const { SyncService } = require("./sync-service");
 const { OutboxService } = require("./outbox-service");
 const { buildWsServer } = require("./ws-server");
@@ -14,9 +14,9 @@ async function main() {
     const db = new EdgeDb(config.dbPath);
     const registry = new DeviceRegistry({ logger });
     const decisionEngine = new DecisionEngine({ db, logger });
-    const icv3Client = new Icv3Client({ config, logger });
-    const syncService = new SyncService({ db, icv3Client, registry, logger, config });
-    const outboxService = new OutboxService({ db, icv3Client, logger });
+    const apiClient = new ApiClient({ config, logger });
+    const syncService = new SyncService({ db, apiClient, registry, logger, config });
+    const outboxService = new OutboxService({ db, apiClient, logger });
 
     const wss = await buildWsServer({ config, db, registry, decisionEngine, logger });
     const httpApi = await buildHttpApi({

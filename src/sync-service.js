@@ -1,9 +1,9 @@
 const { syncParticipantsToConnectedDevices } = require("./device-sync");
 
 class SyncService {
-    constructor({ db, icv3Client, registry, logger, config }) {
+    constructor({ db, apiClient, registry, logger, config }) {
         this.db = db;
-        this.icv3Client = icv3Client;
+        this.apiClient = apiClient;
         this.registry = registry;
         this.logger = logger;
         this.config = config;
@@ -15,7 +15,7 @@ class SyncService {
         this.running = true;
 
         try {
-            const snapshot = await this.icv3Client.fetchFullSnapshot();
+            const snapshot = await this.apiClient.fetchFullSnapshot();
             const participants = Array.isArray(snapshot.participants) ? snapshot.participants : [];
             this.db.applySnapshot(participants, snapshot.version ?? null);
             this.logger.info("Snapshot applied", {

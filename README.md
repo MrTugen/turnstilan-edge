@@ -1,209 +1,88 @@
-# TurnstiLAN Edge MVP
+# TurnstiLAN Edge
 
-Lokal edge-node for ICv3 + to turnstiles.
+Backend for controlling and handling the turnstiles used at our LAN-parties.
 
-Denne MVP-en gjør fire ting:
+Local edge node that sits between the API and the physical turnstiles (Rasberry Pi's). It keeps a local SQLite copy of participant data, makes real-time entry/exit decisions based on RFID scans, and uploads access events back to the API when connectivity allows.
 
-1. Kjører WebSocket-server på port `7788` mot turnstilene.
-2. Holder en lokal kopi av deltakere fra ICv3 i SQLite.
-3. Tar lokal beslutning for inn/ut basert på `rfid`, `status`, `stop` og nattesperre.
-4. Laster opp adgangshendelser tilbake til ICv3 når linja er oppe.
+## How it works
 
-## Arkitektur i denne koden
+1. **Turnstiles connect** to the edge via WebSocket on port `7788`.
+2. **API syncs** a full participant snapshot to the local database every 15 s.
+3. **RFID scans** are evaluated locally (allow/deny) with no round-trip to the API.
+4. **Access events** are queued in an outbox and uploaded to the API in batches.
 
-- `src/ws-server.js` mottar `reg`, `sendlog` og svarer turnstilene.
-- `src/decision-engine.js` bestemmer allow/deny lokalt.
-- `src/sync-service.js` henter fullt snapshot fra ICv3.
-- `src/outbox-service.js` sender hendelser tilbake til ICv3.
-- `src/device-sync.js` pusher RFID-brukere ned til turnstilene med `setuserinfo` og `enableuser`.
-- `src/http-api.js` gir lokal health/status og manuell `opendoor`.
+### Decision logic
 
-## Forutsetninger
+| Direction | Allow when                                        | Result     |
+| --------- | ------------------------------------------------- | ---------- |
+| **Entry** | RFID found, `stop = 0`, status ∈ {0, 2}           | status → 1 |
+| **Exit**  | RFID found, `stop = 0`, status = 1, no night lock | status → 0 |
 
-- Debian 13 LXC i Proxmox
-- Node.js 22+
-- Utgående HTTPS fra Edge til ICv3
-- Innkommende TCP 7788 fra turnstilene til Edge
-- Innkommende TCP 8080 fra crew/admin til Edge om du vil bruke status/API lokalt
+Night lock: participants with `accessRule = 1` are denied exit between 23:00–08:00.
 
-## Foreslått plassering
+## Requirements
 
-```bash
-/opt/turnstilan-edge
-```
+- Node.js ≥ 22
+- Turnstiles reachable on TCP `7788`
+- Outbound HTTPS to a API
+- API endpoints (examples): `POST /internal/edge/snapshot/full`, `POST /internal/edge/events/batch` (see `examples/`)
 
-## 1. Lag LXC i Proxmox
-
-Min anbefaling:
-
-- Debian 13
-- 1 vCPU holder for MVP
-- 1-2 GB RAM er plenty
-- 8-16 GB disk
-- statisk IP i server-VLAN
-- riktig tidssone: `Europe/Oslo`
-
-## 2. Installer Node.js
-
-Eksempel:
+## Setup
 
 ```bash
-apt update
-apt install -y curl ca-certificates gnupg
-curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-apt install -y nodejs
-node -v
-npm -v
-```
-
-## 3. Kopier prosjektet inn i containeren
-
-```bash
-mkdir -p /opt/turnstilan-edge
-cd /opt/turnstilan-edge
-# kopier inn filene her
-```
-
-## 4. Installer dependencies
-
-```bash
-cd /opt/turnstilan-edge
 npm install
+cp .env.example .env   # edit with your values
+npm start              # or: npm run dev
 ```
 
-## 5. Lag `.env`
+Key environment variables (see `.env.example` for all options):
 
-Ta utgangspunkt i `.env.example`:
+| Variable            | Description                                  |
+| ------------------- | -------------------------------------------- |
+| `EDGE_SECRET`       | Shared secret for API authentication         |
+| `API_BASE_URL`      | API base URL                                 |
+| `DEVICE_DIRECTIONS` | JSON map of device SN → `"entry"` / `"exit"` |
+| `DB_PATH`           | Path to SQLite database file                 |
 
-```bash
-cp .env.example .env
-nano .env
-```
+## HTTP API (port 8080)
 
-Det viktigste du må sette:
+| Method | Path                                | Description                                 |
+| ------ | ----------------------------------- | ------------------------------------------- |
+| GET    | `/health`                           | Edge status, participant/event/device stats |
+| GET    | `/participants/:id`                 | Lookup participant by checkin ID            |
+| POST   | `/devices/:sn/open`                 | Manual door open                            |
+| GET    | `/devices/:sn/info`                 | Device hardware info                        |
+| GET    | `/devices/:sn/users`                | Paginated user list on device               |
+| POST   | `/devices/:sn/sync-user/:checkinId` | Push single participant to device           |
+| GET    | `/devices/:sn/user/:enrollid`       | Read stored card for user on device         |
+| POST   | `/devices/:sn/reinit`               | Re-initialize device                        |
+| POST   | `/sync/full`                        | Trigger manual snapshot sync                |
+| POST   | `/outbox/flush`                     | Trigger manual event upload                 |
 
-- `EDGE_SECRET`
-- `ICV3_BASE_URL`
-- `DEVICE_DIRECTIONS`
-- `DB_PATH`
-
-Eksempel:
-
-```env
-NODE_ENV=production
-HTTP_HOST=0.0.0.0
-HTTP_PORT=8080
-WS_HOST=0.0.0.0
-WS_PORT=7788
-DB_PATH=/opt/turnstilan-edge/data/edge.sqlite
-TZ=Europe/Oslo
-
-EDGE_ID=turnstilan-edge-01
-EDGE_SECRET=superhemmelig
-ICV3_BASE_URL=https://icv3.example.no
-SYNC_INTERVAL_MS=15000
-OUTBOX_INTERVAL_MS=5000
-
-DEVICE_DIRECTIONS={"ZX0006827500":"entry","ZX0006827501":"exit"}
-USE_OPENDOOR_AFTER_ALLOW=false
-```
-
-## 6. Test manuelt først
-
-```bash
-cd /opt/turnstilan-edge
-npm start
-```
-
-Sjekk health:
-
-```bash
-curl http://127.0.0.1:8080/health
-```
-
-## 7. Installer som systemd-service
+## Running as a service
 
 ```bash
 cp systemd/turnstilan-edge.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now turnstilan-edge
-systemctl status turnstilan-edge
-journalctl -u turnstilan-edge -f
 ```
 
-## 8. Pek turnstilene til Edge-IP
+## Project structure
 
-Sett turnstilene til å koble til Edge-IP på port `7788`.
-
-## 9. Åpne kun nødvendige porter
-
-Eksempel med ufw eller firewall på gateway-nivå:
-
-- turnstiles -> edge: TCP 7788
-- crew/admin -> edge: TCP 8080
-- edge -> ICv3: TCP 443
-
-## 10. Monter ICv3-rutene
-
-Se `examples/icv3-routes.js` og `examples/icv3-schema.sql`.
-
-Du trenger minst disse endepunktene i ICv3:
-
-- `GET /internal/edge/snapshot/full`
-- `POST /internal/edge/events/batch`
-
-## Hvordan beslutningene tas lokalt
-
-### ENTRY
-Allow hvis:
-
-- RFID finnes i lokal snapshot
-- `stop = 0`
-- `status IN (0, 2)`
-
-Ved allow:
-
-- lokal status settes til `1`
-- event havner i outbox
-
-### EXIT
-Allow hvis:
-
-- RFID finnes
-- `stop = 0`
-- `status = 1`
-- ikke nattesperre (`accessRule = 1` mellom 23:00 og 08:00)
-
-Ved allow:
-
-- lokal status settes til `0`
-- event havner i outbox
-
-## Hvordan ICv3 skal bruke eventene
-
-ICv3 skal ikke blindt overskrive Edge under eventet. I denne MVP-en er tanken:
-
-- ICv3 er master for deltakerdata og regler
-- Edge er operativ master for passeringer on-site
-- ICv3 oppdaterer `checkins.status` ut fra events som Edge sender opp
-
-## Første tester du bør gjøre fysisk
-
-1. Sjekk at turnstilen kobler opp og sender `reg`.
-2. Sjekk at Edge svarer og at device vises i `/health`.
-3. Kjør snapshot fra ICv3.
-4. Sjekk at `setuserinfo` faktisk legger kort på device.
-5. Scan et kjent bånd.
-6. Se om `sendlog` kommer inn og om `access:1/0` alene åpner/sperrer.
-7. Hvis ikke, sett `USE_OPENDOOR_AFTER_ALLOW=true` og test igjen.
-
-## Viktig begrensning i denne MVP-en
-
-PDF-en er ikke helt konsistent. Derfor er dette med vilje en konservativ implementasjon:
-
-- full snapshot, ikke delta-sync
-- lokal beslutning i Edge, ikke i `setuserlock`
-- enkel device-sync
-- ingen avansert conflict resolution utover idempotente events i ICv3
-
-Det er nok til å få dere opp og teste reelt.
+```
+src/
+  index.js            Entry point, wires everything together
+  ws-server.js        WebSocket server for turnstile protocol
+  decision-engine.js  Entry/exit allow/deny logic
+  sync-service.js     Pulls participant snapshots from API
+  outbox-service.js   Uploads access events to API
+  device-sync.js      Pushes RFID data to connected turnstiles
+  device-registry.js  Manages active device connections
+  http-api.js         Fastify REST API for health and admin
+  api-client.js       HTTP client for external API
+  rfid.js             RFID normalization and format conversion
+  db.js               SQLite schema and queries
+  config.js           Environment configuration
+  logger.js           Structured JSON logger
+  time.js             Night-lock and timestamp utilities
+```

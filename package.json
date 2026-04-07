@@ -1,20 +1,20 @@
 {
-  "name": "turnstilan-edge",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Local edge gateway for ICv3 turnstiles",
-  "main": "src/index.js",
-  "type": "commonjs",
-  "scripts": {
-    "start": "node src/index.js",
-    "dev": "NODE_ENV=development node --watch src/index.js",
-    "lint": "node --check src/index.js"
-  },
-  "engines": {
-    "node": ">=22.0.0"
-  },
-  "dependencies": {
-    "fastify": "^5.2.1",
-    "ws": "^8.18.1"
-  }
+    "name": "turnstilan-edge",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Backend for controlling and handling the turnstiles used at our LAN-parties.",
+    "main": "src/index.js",
+    "type": "commonjs",
+    "scripts": {
+        "start": "node src/index.js",
+        "dev": "NODE_ENV=development node --watch src/index.js",
+        "lint": "node --check src/index.js"
+    },
+    "engines": {
+        "node": ">=22.0.0"
+    },
+    "dependencies": {
+        "fastify": "^5.2.1",
+        "ws": "^8.18.1"
+    }
 }

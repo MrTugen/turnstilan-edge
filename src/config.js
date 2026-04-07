@@ -65,11 +65,11 @@ const config = {
     dbPath: required("DB_PATH", "./data/edge.sqlite"),
     edgeId: required("EDGE_ID", "turnstilan-edge-01"),
     edgeSecret: required("EDGE_SECRET"),
-    icv3: {
-        baseUrl: required("ICV3_BASE_URL", "https://icv3.example.no").replace(/\/$/, ""),
-        snapshotFullPath: process.env.ICV3_SNAPSHOT_FULL_PATH ?? "/internal/edge/snapshot/full",
-        eventsBatchPath: process.env.ICV3_EVENTS_BATCH_PATH ?? "/internal/edge/events/batch",
-        healthPath: process.env.ICV3_HEALTH_PATH ?? "/internal/edge/health",
+    api: {
+        baseUrl: required("API_BASE_URL", "https://api.example.no").replace(/\/$/, ""),
+        snapshotFullPath: process.env.API_SNAPSHOT_FULL_PATH ?? "/internal/edge/snapshot/full",
+        eventsBatchPath: process.env.API_EVENTS_BATCH_PATH ?? "/internal/edge/events/batch",
+        healthPath: process.env.API_HEALTH_PATH ?? "/internal/edge/health",
         snapshotTimeoutMs: int("SNAPSHOT_TIMEOUT_MS", 20000),
         eventUploadTimeoutMs: int("EVENT_UPLOAD_TIMEOUT_MS", 10000),
     },
