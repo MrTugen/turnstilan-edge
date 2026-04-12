@@ -1,38 +1,33 @@
-# TurnstiLAN Edge
+# turnstile-edge
 
-Backend for controlling and handling the turnstiles used at our LAN-parties.
-
-Local edge node that sits between the API and the physical turnstiles (Rasberry Pi's). It keeps a local SQLite copy of participant data, makes real-time entry/exit decisions based on RFID scans, and uploads access events back to the API when connectivity allows.
+Edge daemon for controlling turnstiles at LAN parties. Sits between the central API and the physical ACCR turnstile devices, keeping a local SQLite cache of participants for real-time entry/exit decisions without round-tripping to the API.
 
 ## How it works
 
-1. **Turnstiles connect** to the edge via WebSocket on port `7788`.
-2. **API syncs** a full participant snapshot to the local database every 15 s.
-3. **RFID scans** are evaluated locally (allow/deny) with no round-trip to the API.
-4. **Access events** are queued in an outbox and uploaded to the API in batches.
-
-### Decision logic
-
-| Direction | Allow when                                        | Result     |
-| --------- | ------------------------------------------------- | ---------- |
-| **Entry** | RFID found, `stop = 0`, status ∈ {0, 2}           | status → 1 |
-| **Exit**  | RFID found, `stop = 0`, status = 1, no night lock | status → 0 |
-
-Night lock: participants with `accessRule = 1` are denied exit between 23:00–08:00.
+1. **Turnstiles connect** via WebSocket on port `7788`
+2. **Participant snapshots** are pulled from the API every 15s and cached locally
+3. **RFID scans** are evaluated instantly against the local cache
+4. **Access events** are queued and uploaded to the API in batches every 5s
 
 ## Requirements
 
-- Node.js ≥ 22
+- Go 1.22+ (build only — the binary is statically linked)
 - Turnstiles reachable on TCP `7788`
-- Outbound HTTPS to a API
-- API endpoints (examples): `POST /internal/edge/snapshot/full`, `POST /internal/edge/events/batch` (see `examples/`)
+- Outbound HTTPS to the central API
+
+## Build
+
+```bash
+make build            # local binary → bin/turnstile-edge
+make build-pi         # cross-compile linux/arm64 → bin/turnstile-edge-linux-arm64
+make test             # run all tests
+```
 
 ## Setup
 
 ```bash
-npm install
-cp .env.example .env   # edit with your values
-npm start              # or: npm run dev
+cp .env.example .env  # edit with your values
+./bin/turnstile-edge
 ```
 
 Key environment variables (see `.env.example` for all options):
@@ -40,49 +35,51 @@ Key environment variables (see `.env.example` for all options):
 | Variable            | Description                                  |
 | ------------------- | -------------------------------------------- |
 | `EDGE_SECRET`       | Shared secret for API authentication         |
-| `API_BASE_URL`      | API base URL                                 |
+| `API_BASE_URL`      | Central API base URL                         |
 | `DEVICE_DIRECTIONS` | JSON map of device SN → `"entry"` / `"exit"` |
-| `DB_PATH`           | Path to SQLite database file                 |
+| `RFID_FORMAT`       | `wiegand26`, `wiegand34` (default), or `hex` |
 
 ## HTTP API (port 8080)
 
-| Method | Path                                | Description                                 |
-| ------ | ----------------------------------- | ------------------------------------------- |
-| GET    | `/health`                           | Edge status, participant/event/device stats |
-| GET    | `/participants/:id`                 | Lookup participant by checkin ID            |
-| POST   | `/devices/:sn/open`                 | Manual door open                            |
-| GET    | `/devices/:sn/info`                 | Device hardware info                        |
-| GET    | `/devices/:sn/users`                | Paginated user list on device               |
-| POST   | `/devices/:sn/sync-user/:checkinId` | Push single participant to device           |
-| GET    | `/devices/:sn/user/:enrollid`       | Read stored card for user on device         |
-| POST   | `/devices/:sn/reinit`               | Re-initialize device                        |
-| POST   | `/sync/full`                        | Trigger manual snapshot sync                |
-| POST   | `/outbox/flush`                     | Trigger manual event upload                 |
+| Method | Path                                | Description                    |
+| ------ | ----------------------------------- | ------------------------------ |
+| GET    | `/health`                           | Status and stats               |
+| GET    | `/participants/:id`                 | Lookup participant             |
+| POST   | `/devices/:sn/open`                 | Manual door open               |
+| GET    | `/devices/:sn/info`                 | Device hardware info           |
+| GET    | `/devices/:sn/users`                | User list stored on device     |
+| POST   | `/devices/:sn/sync-user/:checkinId` | Push single participant        |
+| GET    | `/devices/:sn/user/:enrollid`       | Read stored card on device     |
+| POST   | `/devices/:sn/reinit`               | Re-initialize device           |
+| POST   | `/sync/full`                        | Trigger snapshot sync          |
+| POST   | `/outbox/flush`                     | Trigger event upload           |
 
-## Running as a service
+## Systemd
 
 ```bash
-cp systemd/turnstilan-edge.service /etc/systemd/system/
+cp systemd/turnstile-edge.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now turnstilan-edge
+systemctl enable --now turnstile-edge
 ```
+
+The unit file pins `TZ=Europe/Oslo` for correct night-lock evaluation (23:00–08:00).
 
 ## Project structure
 
 ```
-src/
-  index.js            Entry point, wires everything together
-  ws-server.js        WebSocket server for turnstile protocol
-  decision-engine.js  Entry/exit allow/deny logic
-  sync-service.js     Pulls participant snapshots from API
-  outbox-service.js   Uploads access events to API
-  device-sync.js      Pushes RFID data to connected turnstiles
-  device-registry.js  Manages active device connections
-  http-api.js         Fastify REST API for health and admin
-  api-client.js       HTTP client for external API
-  rfid.js             RFID normalization and format conversion
-  db.js               SQLite schema and queries
-  config.js           Environment configuration
-  logger.js           Structured JSON logger
-  time.js             Night-lock and timestamp utilities
+cmd/turnstile-edge/    Entry point
+internal/
+  config/              Environment and .env parsing
+  logger/              Structured JSON logger (stdout/stderr split)
+  edgetime/            Timestamp formats and night-lock check
+  rfid/                RFID normalization and Wiegand conversion
+  db/                  SQLite schema and queries
+  decision/            Entry/exit state machine
+  apiclient/           HTTP client for central API
+  syncsvc/             Periodic snapshot sync
+  outbox/              Event upload with retry
+  devicesync/          Push participants to ACCR devices
+  registry/            Per-device WebSocket command queue
+  wsserver/            ACCR WebSocket protocol handler
+  httpapi/             Admin REST API
 ```
