@@ -1,0 +1,78 @@
+package db
+
+import "database/sql"
+
+// Participant mirrors a row in the participants table. Nullable columns use
+// sql.Null* so callers can distinguish "missing" from "empty".
+type Participant struct {
+	CheckinID          int64
+	TicketID           sql.NullInt64
+	FirstName          string
+	LastName           string
+	Birthday           sql.NullString
+	RFID               sql.NullString
+	AccessRule         int64
+	Stop               int64
+	Status             int64
+	SourceVersion      sql.NullString
+	SourceUpdatedAt    sql.NullString
+	SyncedAt           string
+	LastDeviceSyncAt   sql.NullString
+	LastDeviceSyncHash sql.NullString
+}
+
+// Device mirrors a row in the devices table.
+type Device struct {
+	SN            string
+	Direction     sql.NullString
+	ModelName     sql.NullString
+	Firmware      sql.NullString
+	LastSeenAt    string
+	IPAddress     sql.NullString
+	Online        int64
+	RawRegPayload sql.NullString
+}
+
+// AccessEvent mirrors a row in the access_events table.
+type AccessEvent struct {
+	EventID      string
+	CheckinID    sql.NullInt64
+	RFID         sql.NullString
+	DeviceSN     string
+	Direction    string
+	Decision     string
+	Reason       string
+	OldStatus    sql.NullInt64
+	NewStatus    sql.NullInt64
+	HappenedAt   string
+	UploadedAt   sql.NullString
+	UploadStatus string
+	RetryCount   int64
+	LogIndex     sql.NullInt64
+	RawPayload   sql.NullString
+}
+
+// SnapshotParticipant is the input shape for ApplySnapshot. It mirrors the
+// JSON the central API emits in /internal/edge/snapshot/full.
+type SnapshotParticipant struct {
+	ID         int64   `json:"id"`
+	TicketID   *int64  `json:"ticketId,omitempty"`
+	FirstName  string  `json:"firstName"`
+	LastName   string  `json:"lastName"`
+	Birthday   *string `json:"birthday,omitempty"`
+	RFID       *string `json:"rfid,omitempty"`
+	AccessRule int64   `json:"accessRule"`
+	Stop       int64   `json:"stop"`
+	Status     int64   `json:"status"`
+	Version    *string `json:"version,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
+}
+
+// Stats is the aggregate row used by /health.
+type Stats struct {
+	Participants        int64
+	PendingEvents       int64
+	DevicesOnline       int64
+	LastSnapshotAt      sql.NullString
+	LastSnapshotVersion sql.NullString
+}
