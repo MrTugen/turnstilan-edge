@@ -48,8 +48,8 @@ func TestIsNightLocked(t *testing.T) {
 		hour int
 		want bool
 	}{
-		{"07:59 still locked", 7, true},
-		{"08:00 unlocked", 8, false},
+		{"06:30 still locked", 6, true},
+		{"07:30 unlocked", 7, false},
 		{"15:00 unlocked", 15, false},
 		{"22:59 unlocked", 22, false},
 		{"23:00 locked", 23, true},

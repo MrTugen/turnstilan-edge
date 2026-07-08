@@ -62,7 +62,7 @@ systemctl daemon-reload
 systemctl enable --now turnstile-edge
 ```
 
-The unit file pins `TZ=Europe/Oslo` for correct night-lock evaluation (23:00–08:00).
+The unit file pins `TZ=Europe/Oslo` for correct night-lock evaluation (23:00–07:00).
 
 ## Project structure
 

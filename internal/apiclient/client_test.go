@@ -64,7 +64,7 @@ func TestFetchFullSnapshotSendsHeadersAndDecodesBody(t *testing.T) {
 	if seenContentType != "application/json" {
 		t.Errorf("content-type = %q", seenContentType)
 	}
-	if snap.Version != "v42" {
+	if string(snap.Version) != "v42" {
 		t.Errorf("version = %q", snap.Version)
 	}
 	if len(snap.Participants) != 1 || snap.Participants[0].FirstName != "A" {

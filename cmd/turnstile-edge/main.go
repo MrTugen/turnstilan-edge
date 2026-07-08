@@ -59,7 +59,7 @@ func main() {
 
 	// --- servers ---
 	wsSrv := wsserver.New(cfg, store, reg, engine, log)
-	httpSrv := httpapi.New(cfg, store, reg, syncSvc, outboxSvc, log)
+	httpSrv := httpapi.New(cfg, store, reg, engine, syncSvc, outboxSvc, log)
 
 	// --- graceful shutdown context ---
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

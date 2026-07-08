@@ -38,7 +38,7 @@ func FormatCloudTime(t time.Time) string {
 
 // IsNightLocked returns true when an exit should be blocked because the
 // participant has the night-lock access rule and the local time is in the
-// 23:00–08:00 window.
+// 23:00–07:00 window.
 //
 // The check uses the local timezone — operators must ensure the host TZ (or
 // the systemd `TZ=` env var) matches the venue's local time.
@@ -47,7 +47,7 @@ func IsNightLocked(accessRule bool, eventTime time.Time) bool {
 		return false
 	}
 	hour := eventTime.Local().Hour()
-	return hour >= 23 || hour < 8
+	return hour >= 23 || hour < 7
 }
 
 // ParseEventTime parses a timestamp coming from an ACCR device. ACCR uses the

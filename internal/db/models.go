@@ -1,6 +1,36 @@
 package db
 
-import "database/sql"
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strconv"
+)
+
+// flexInt64 unmarshals JSON numbers or quoted-number strings into an int64.
+// The central API occasionally serialises integer fields as strings.
+type flexInt64 int64
+
+func (f *flexInt64) UnmarshalJSON(b []byte) error {
+	if len(b) >= 2 && b[0] == '"' {
+		s, err := strconv.Unquote(string(b))
+		if err != nil {
+			return fmt.Errorf("flexInt64: %w", err)
+		}
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return fmt.Errorf("flexInt64: %w", err)
+		}
+		*f = flexInt64(n)
+		return nil
+	}
+	var n int64
+	if err := json.Unmarshal(b, &n); err != nil {
+		return fmt.Errorf("flexInt64: %w", err)
+	}
+	*f = flexInt64(n)
+	return nil
+}
 
 // Participant mirrors a row in the participants table. Nullable columns use
 // sql.Null* so callers can distinguish "missing" from "empty".
@@ -61,9 +91,9 @@ type SnapshotParticipant struct {
 	LastName   string  `json:"lastName"`
 	Birthday   *string `json:"birthday,omitempty"`
 	RFID       *string `json:"rfid,omitempty"`
-	AccessRule int64   `json:"accessRule"`
-	Stop       int64   `json:"stop"`
-	Status     int64   `json:"status"`
+	AccessRule flexInt64 `json:"accessRule"`
+	Stop       flexInt64 `json:"stop"`
+	Status     flexInt64 `json:"status"`
 	Version    *string `json:"version,omitempty"`
 	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }

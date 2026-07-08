@@ -1,12 +1,45 @@
 package apiclient
 
-import "github.com/MrTugen/turnstile-edge/internal/db"
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+
+	"github.com/MrTugen/turnstile-edge/internal/db"
+)
+
+// flexString unmarshals a JSON string or bare number into a Go string.
+// The central API occasionally serialises string fields as numbers.
+type flexString string
+
+func (f *flexString) UnmarshalJSON(b []byte) error {
+	if len(b) >= 2 && b[0] == '"' {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return fmt.Errorf("flexString: %w", err)
+		}
+		*f = flexString(s)
+		return nil
+	}
+	// Bare number — convert to its decimal string representation.
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return fmt.Errorf("flexString: %w", err)
+	}
+	*f = flexString(strconv.FormatInt(mustInt(n), 10))
+	return nil
+}
+
+func mustInt(n json.Number) int64 {
+	v, _ := strconv.ParseInt(n.String(), 10, 64)
+	return v
+}
 
 // SnapshotResponse is the body returned by GET /internal/edge/snapshot/full.
 // The participants slice is decoded directly into db.SnapshotParticipant so it
 // can be passed straight into EdgeDB.ApplySnapshot.
 type SnapshotResponse struct {
-	Version      string                   `json:"version"`
+	Version      flexString               `json:"version"`
 	Participants []db.SnapshotParticipant `json:"participants"`
 }
 

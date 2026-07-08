@@ -66,7 +66,7 @@ func (s *Syncer) SyncAll(ctx context.Context) error {
 
 	devices := s.registry.List()
 	if len(devices) == 0 {
-		s.logger.Info("No connected devices, skipping participant sync")
+		s.logger.Debug("No connected devices, skipping participant sync")
 		return nil
 	}
 

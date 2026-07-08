@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/MrTugen/turnstile-edge/internal/config"
 	"github.com/MrTugen/turnstile-edge/internal/db"
+	"github.com/MrTugen/turnstile-edge/internal/decision"
 	"github.com/MrTugen/turnstile-edge/internal/devicesync"
 	"github.com/MrTugen/turnstile-edge/internal/edgetime"
 	"github.com/MrTugen/turnstile-edge/internal/registry"
@@ -31,6 +33,7 @@ type Server struct {
 	cfg     *config.Config
 	db      *db.EdgeDB
 	reg     *registry.Registry
+	engine  *decision.Engine
 	sync    SyncRunner
 	outbox  SyncRunner
 	logger  *slog.Logger
@@ -38,11 +41,12 @@ type Server struct {
 }
 
 // New constructs a Server.
-func New(cfg *config.Config, store *db.EdgeDB, reg *registry.Registry, syncSvc SyncRunner, outboxSvc SyncRunner, logger *slog.Logger) *Server {
+func New(cfg *config.Config, store *db.EdgeDB, reg *registry.Registry, engine *decision.Engine, syncSvc SyncRunner, outboxSvc SyncRunner, logger *slog.Logger) *Server {
 	s := &Server{
 		cfg:    cfg,
 		db:     store,
 		reg:    reg,
+		engine: engine,
 		sync:   syncSvc,
 		outbox: outboxSvc,
 		logger: logger,
@@ -50,6 +54,8 @@ func New(cfg *config.Config, store *db.EdgeDB, reg *registry.Registry, syncSvc S
 
 	r := chi.NewRouter()
 	r.Get("/health", s.handleHealth)
+	r.Post("/scan", s.handleAgentScan)
+	r.Post("/passage-cancel", s.handlePassageCancel)
 	r.Get("/participants/{id}", s.handleGetParticipant)
 	r.Post("/devices/{sn}/open", s.handleDeviceOpen)
 	r.Get("/devices/{sn}/info", s.handleDeviceInfo)
@@ -79,6 +85,116 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 // --- handlers ---
+
+// agentScanRequest is the payload sent by turnstile-agent on each RFID scan.
+type agentScanRequest struct {
+	UID        string `json:"uid"`
+	DeviceName string `json:"deviceName"`
+	Timestamp  int64  `json:"timestamp"`  // Unix milliseconds; 0 means use server time
+	Direction  string `json:"direction"`  // "entry" or "exit"; falls back to DEVICE_DIRECTIONS config
+}
+
+func (s *Server) handleAgentScan(w http.ResponseWriter, r *http.Request) {
+	var req agentScanRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON"})
+		return
+	}
+	if req.UID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "uid is required"})
+		return
+	}
+
+	// Resolve direction: request body → DEVICE_DIRECTIONS config → default "entry".
+	dir := req.Direction
+	if dir == "" {
+		if d, ok := s.cfg.DeviceDirections[req.DeviceName]; ok {
+			dir = d
+		} else {
+			dir = decision.DirectionEntry
+		}
+	}
+
+	// Resolve event time.
+	eventTime := time.Now()
+	if req.Timestamp > 0 {
+		eventTime = time.UnixMilli(req.Timestamp)
+	}
+
+	// Look up participant by RFID (normalises the UID internally).
+	participant, err := s.db.GetParticipantByRFID(req.UID)
+	if err != nil {
+		s.logger.Error("Agent scan: DB lookup failed", "uid", req.UID, "error", err.Error())
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database error"})
+		return
+	}
+
+	result := s.engine.Evaluate(decision.Input{
+		Participant: participant,
+		Direction:   dir,
+		EventTime:   eventTime,
+		DeviceSN:    req.DeviceName,
+	})
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"granted": result.Allow,
+		"reason":  result.Reason,
+		"message": result.Message,
+	})
+}
+
+// passageCancelRequest is the payload sent by turnstile-agent when a granted
+// scan was not followed by a physical passage within the timeout window.
+type passageCancelRequest struct {
+	UID        string `json:"uid"`
+	DeviceName string `json:"deviceName"`
+}
+
+func (s *Server) handlePassageCancel(w http.ResponseWriter, r *http.Request) {
+	var req passageCancelRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON"})
+		return
+	}
+	if req.UID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "uid is required"})
+		return
+	}
+
+	participant, err := s.db.GetParticipantByRFID(req.UID)
+	if err != nil {
+		s.logger.Error("Passage cancel: DB lookup failed", "uid", req.UID, "error", err.Error())
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database error"})
+		return
+	}
+	if participant == nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "unknown card"})
+		return
+	}
+
+	// Run through the exit path of the decision engine — this sets status back
+	// to outside (0) and writes an access_events row with reason "OK" so the
+	// event log reflects what actually happened.
+	result := s.engine.Evaluate(decision.Input{
+		Participant: participant,
+		Direction:   decision.DirectionExit,
+		EventTime:   time.Now(),
+		DeviceSN:    req.DeviceName,
+		RawPayload:  `{"trigger":"passage_cancelled"}`,
+	})
+
+	s.logger.Info("Passage cancelled — status rolled back",
+		"uid", req.UID,
+		"device", req.DeviceName,
+		"checkinId", participant.CheckinID,
+		"reason", result.Reason,
+	)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"reason": result.Reason,
+	})
+}
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.db.GetStats()

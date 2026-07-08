@@ -90,7 +90,7 @@ func (s *Service) RunOnce(ctx context.Context) {
 		return
 	}
 
-	version := snap.Version
+	version := string(snap.Version)
 	if err := s.store.ApplySnapshot(snap.Participants, version); err != nil {
 		s.logger.Warn("Snapshot apply failed; keeping local state", "error", err.Error())
 		return
