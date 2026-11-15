@@ -29,10 +29,11 @@ type Config struct {
 	SyncIntervalMs   int
 	OutboxIntervalMs int
 
-	DeviceDirections      map[string]string
-	UseOpenDoorAfterAllow bool
-	OpenDoorDelayMs       int
-	RFIDFormat            string
+	DeviceDirections        map[string]string
+	UseOpenDoorAfterAllow   bool
+	OpenDoorDelayMs         int
+	RFIDFormat              string
+	ParticipantImageBaseURL string
 }
 
 type HTTPConfig struct {
@@ -139,12 +140,13 @@ func parse() (*Config, error) {
 			SnapshotTimeoutMs:    snapTimeout,
 			EventUploadTimeoutMs: uploadTimeout,
 		},
-		SyncIntervalMs:        syncInterval,
-		OutboxIntervalMs:      outboxInterval,
-		DeviceDirections:      directions,
-		UseOpenDoorAfterAllow: boolEnv("USE_OPENDOOR_AFTER_ALLOW", false),
-		OpenDoorDelayMs:       openDelay,
-		RFIDFormat:            envOr("RFID_FORMAT", "wiegand34"),
+		SyncIntervalMs:          syncInterval,
+		OutboxIntervalMs:        outboxInterval,
+		DeviceDirections:        directions,
+		UseOpenDoorAfterAllow:   boolEnv("USE_OPENDOOR_AFTER_ALLOW", false),
+		OpenDoorDelayMs:         openDelay,
+		RFIDFormat:              envOr("RFID_FORMAT", "wiegand34"),
+		ParticipantImageBaseURL: envOr("PARTICIPANT_IMAGE_BASE_URL", ""),
 	}, nil
 }
 

@@ -40,6 +40,7 @@ type Participant struct {
 	FirstName          string
 	LastName           string
 	Birthday           sql.NullString
+	Image              sql.NullString
 	RFID               sql.NullString
 	AccessRule         int64
 	Stop               int64
@@ -85,17 +86,18 @@ type AccessEvent struct {
 // SnapshotParticipant is the input shape for ApplySnapshot. It mirrors the
 // JSON the central API emits in /internal/edge/snapshot/full.
 type SnapshotParticipant struct {
-	ID         int64   `json:"id"`
-	TicketID   *int64  `json:"ticketId,omitempty"`
-	FirstName  string  `json:"firstName"`
-	LastName   string  `json:"lastName"`
-	Birthday   *string `json:"birthday,omitempty"`
-	RFID       *string `json:"rfid,omitempty"`
+	ID         int64     `json:"id"`
+	TicketID   *int64    `json:"ticketId,omitempty"`
+	FirstName  string    `json:"firstName"`
+	LastName   string    `json:"lastName"`
+	Birthday   *string   `json:"birthday,omitempty"`
+	Image      *string   `json:"image,omitempty"`
+	RFID       *string   `json:"rfid,omitempty"`
 	AccessRule flexInt64 `json:"accessRule"`
 	Stop       flexInt64 `json:"stop"`
 	Status     flexInt64 `json:"status"`
-	Version    *string `json:"version,omitempty"`
-	UpdatedAt  *string `json:"updatedAt,omitempty"`
+	Version    *string   `json:"version,omitempty"`
+	UpdatedAt  *string   `json:"updatedAt,omitempty"`
 }
 
 // Stats is the aggregate row used by /health.

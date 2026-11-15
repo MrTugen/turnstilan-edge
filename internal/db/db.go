@@ -49,8 +49,39 @@ func Open(path string) (*EdgeDB, error) {
 	if _, err := sqlDB.Exec(schemaSQL); err != nil {
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
+	// Existing edge databases predate participant photos. Add the nullable
+	// column once, preserving the participant cache and event outbox.
+	if err := ensureParticipantImage(sqlDB); err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("migrate participant image: %w", err)
+	}
 
 	return &EdgeDB{db: sqlDB}, nil
+}
+
+func ensureParticipantImage(store *sql.DB) error {
+	rows, err := store.Query(`PRAGMA table_info(participants)`)
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		found = found || name == "image"
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil || found {
+		return err
+	}
+	_, err = store.Exec(`ALTER TABLE participants ADD COLUMN image TEXT`)
+	return err
 }
 
 // Close releases the underlying *sql.DB.

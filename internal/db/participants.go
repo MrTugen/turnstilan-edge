@@ -9,7 +9,7 @@ import (
 )
 
 const participantSelectColumns = `
-  checkin_id, ticket_id, first_name, last_name, birthday, rfid,
+  checkin_id, ticket_id, first_name, last_name, birthday, image, rfid,
   access_rule, stop, status, source_version, source_updated_at, synced_at,
   last_device_sync_at, last_device_sync_hash
 `
@@ -22,6 +22,7 @@ func scanParticipant(s scanner) (*Participant, error) {
 		&p.FirstName,
 		&p.LastName,
 		&p.Birthday,
+		&p.Image,
 		&p.RFID,
 		&p.AccessRule,
 		&p.Stop,
@@ -139,15 +140,16 @@ func (e *EdgeDB) ApplySnapshot(rows []SnapshotParticipant, sourceVersion string)
 
 		upsert, err := tx.Prepare(`
 			INSERT INTO participants (
-				checkin_id, ticket_id, first_name, last_name, birthday, rfid,
+				checkin_id, ticket_id, first_name, last_name, birthday, image, rfid,
 				access_rule, stop, status, source_version, source_updated_at, synced_at
 			)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(checkin_id) DO UPDATE SET
 				ticket_id = excluded.ticket_id,
 				first_name = excluded.first_name,
 				last_name = excluded.last_name,
 				birthday = excluded.birthday,
+				image = excluded.image,
 				rfid = excluded.rfid,
 				access_rule = excluded.access_rule,
 				stop = excluded.stop,
@@ -177,6 +179,7 @@ func (e *EdgeDB) ApplySnapshot(rows []SnapshotParticipant, sourceVersion string)
 				row.FirstName,
 				row.LastName,
 				nullStringFromPtr(row.Birthday),
+				nullStringFromPtr(row.Image),
 				normalizedRFID,
 				int64(row.AccessRule),
 				int64(row.Stop),

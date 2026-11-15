@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS participants (
   first_name TEXT NOT NULL,
   last_name TEXT NOT NULL,
   birthday TEXT,
+  image TEXT,
   rfid TEXT,
   access_rule INTEGER NOT NULL DEFAULT 0,
   stop INTEGER NOT NULL DEFAULT 0,
@@ -52,3 +53,6 @@ CREATE TABLE IF NOT EXISTS sync_meta (
 
 CREATE INDEX IF NOT EXISTS idx_participants_rfid ON participants(rfid);
 CREATE INDEX IF NOT EXISTS idx_access_events_upload_status ON access_events(upload_status, happened_at);
+CREATE INDEX IF NOT EXISTS idx_access_events_recent ON access_events(happened_at DESC)
+  WHERE decision = 'allow';
+CREATE INDEX IF NOT EXISTS idx_access_events_participant_device ON access_events(checkin_id, device_sn);

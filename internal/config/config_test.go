@@ -18,6 +18,7 @@ func envSandbox(t *testing.T) {
 		"SYNC_INTERVAL_MS", "OUTBOX_INTERVAL_MS", "SNAPSHOT_TIMEOUT_MS",
 		"EVENT_UPLOAD_TIMEOUT_MS", "DEVICE_DIRECTIONS",
 		"USE_OPENDOOR_AFTER_ALLOW", "OPENDOOR_DELAY_MS", "RFID_FORMAT",
+		"PARTICIPANT_IMAGE_BASE_URL",
 	}
 	saved := make(map[string]string, len(keys))
 	for _, k := range keys {

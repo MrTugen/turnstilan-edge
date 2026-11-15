@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Live oversikt over de siste passeringene gjennom portene.">
+  <title>Passeringer · Turnstile Edge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/live.css">
+  <script src="/live.js" defer></script>
+</head>
+<body>
+  <div class="display">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Turnstile <span>/ Edge</span></p>
+        <h1>Passeringer</h1>
+      </div>
+      <div class="connection" id="connection" data-state="connecting" role="status">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-label">Kobler til …</span>
+      </div>
+    </header>
+
+    <main class="passage-layout">
+      <section class="latest" aria-labelledby="latest-heading">
+        <div class="section-heading">
+          <h2 id="latest-heading">Siste passering</h2>
+          <span class="section-note">Inn og ut</span>
+        </div>
+        <div class="focus-card" id="focus" aria-live="polite" aria-atomic="true">
+          <div class="waiting">
+            <div class="waiting-mark" aria-hidden="true">—</div>
+            <h3>Venter på første passering</h3>
+            <p>Neste deltaker vises her automatisk.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="history" aria-labelledby="history-heading">
+        <div class="section-heading">
+          <h2 id="history-heading">De ti siste</h2>
+          <span class="history-count" id="history-count">0 / 10</span>
+        </div>
+        <ol class="history-list" id="history-list"></ol>
+        <p class="history-empty" id="history-empty">Ingen passeringer ennå.<br>Historikken fylles opp mens portene er i bruk.</p>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span id="edge-id">Turnstile Edge</span>
+      <span>Innvilgede skanninger · oppdateres automatisk</span>
+    </footer>
+    <noscript><p class="script-notice">Slå på JavaScript for å se live passeringer.</p></noscript>
+  </div>
+</body>
+</html>

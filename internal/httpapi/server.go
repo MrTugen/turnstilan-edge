@@ -53,6 +53,10 @@ func New(cfg *config.Config, store *db.EdgeDB, reg *registry.Registry, engine *d
 	}
 
 	r := chi.NewRouter()
+	r.Get("/", s.handleLivePage)
+	r.Get("/live.css", s.handleLiveAsset)
+	r.Get("/live.js", s.handleLiveAsset)
+	r.Get("/api/passages", s.handlePassages)
 	r.Get("/health", s.handleHealth)
 	r.Post("/scan", s.handleAgentScan)
 	r.Post("/passage-cancel", s.handlePassageCancel)
@@ -90,8 +94,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 type agentScanRequest struct {
 	UID        string `json:"uid"`
 	DeviceName string `json:"deviceName"`
-	Timestamp  int64  `json:"timestamp"`  // Unix milliseconds; 0 means use server time
-	Direction  string `json:"direction"`  // "entry" or "exit"; falls back to DEVICE_DIRECTIONS config
+	Timestamp  int64  `json:"timestamp"` // Unix milliseconds; 0 means use server time
+	Direction  string `json:"direction"` // "entry" or "exit"; falls back to DEVICE_DIRECTIONS config
 }
 
 func (s *Server) handleAgentScan(w http.ResponseWriter, r *http.Request) {
@@ -379,12 +383,12 @@ func (s *Server) handleSyncUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true,
 		"participant": map[string]any{
-			"checkinId":  p.CheckinID,
-			"name":       displayName,
-			"rfidHex":    p.RFID.String,
+			"checkinId":   p.CheckinID,
+			"name":        displayName,
+			"rfidHex":     p.RFID.String,
 			"rfidDecimal": rfidDecimal,
 			"rfidFormat":  string(rfidFormat),
-			"stop":       p.Stop,
+			"stop":        p.Stop,
 		},
 		"results": results,
 	})

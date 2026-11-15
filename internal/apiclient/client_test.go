@@ -39,7 +39,7 @@ func TestFetchFullSnapshotSendsHeadersAndDecodesBody(t *testing.T) {
 		seenPath = r.URL.Path
 		seenMethod = r.Method
 		w.Header().Set("content-type", "application/json")
-		_, _ = w.Write([]byte(`{"version":"v42","participants":[{"id":1,"firstName":"A","lastName":"B","accessRule":0,"stop":0,"status":0}]}`))
+		_, _ = w.Write([]byte(`{"version":"v42","participants":[{"id":1,"firstName":"A","lastName":"B","image":"face.jpg","accessRule":0,"stop":0,"status":0}]}`))
 	}))
 	defer srv.Close()
 
@@ -69,6 +69,9 @@ func TestFetchFullSnapshotSendsHeadersAndDecodesBody(t *testing.T) {
 	}
 	if len(snap.Participants) != 1 || snap.Participants[0].FirstName != "A" {
 		t.Errorf("participants = %+v", snap.Participants)
+	}
+	if snap.Participants[0].Image == nil || *snap.Participants[0].Image != "face.jpg" {
+		t.Errorf("participant image = %v", snap.Participants[0].Image)
 	}
 }
 
@@ -197,4 +200,3 @@ func TestUploadEventsNon2xxIsError(t *testing.T) {
 		t.Fatal("expected error on 400")
 	}
 }
-
