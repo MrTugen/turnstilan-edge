@@ -33,6 +33,7 @@ func TestLivePageAndEmbeddedAssets(t *testing.T) {
 	s, _ := liveTestServer(t)
 	for path, contentType := range map[string]string{
 		"/": "text/html", "/live.css": "text/css", "/live.js": "text/javascript",
+		"/favicon.svg": "image/svg+xml",
 	} {
 		r := httptest.NewRecorder()
 		s.httpSrv.Handler.ServeHTTP(r, httptest.NewRequest(http.MethodGet, path, nil))

@@ -19,8 +19,11 @@ func (s *Server) handleLivePage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLiveAsset(w http.ResponseWriter, r *http.Request) {
 	contentType := "text/javascript; charset=utf-8"
-	if r.URL.Path == "/live.css" {
+	switch r.URL.Path {
+	case "/live.css":
 		contentType = "text/css; charset=utf-8"
+	case "/favicon.svg":
+		contentType = "image/svg+xml"
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	s.serveLiveFile(w, strings.TrimPrefix(r.URL.Path, "/"), contentType)

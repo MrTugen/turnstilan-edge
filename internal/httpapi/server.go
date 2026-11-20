@@ -54,6 +54,7 @@ func New(cfg *config.Config, store *db.EdgeDB, reg *registry.Registry, engine *d
 
 	r := chi.NewRouter()
 	r.Get("/", s.handleLivePage)
+	r.Get("/favicon.svg", s.handleLiveAsset)
 	r.Get("/live.css", s.handleLiveAsset)
 	r.Get("/live.js", s.handleLiveAsset)
 	r.Get("/api/passages", s.handlePassages)
